@@ -1,4 +1,4 @@
-# rational-horse
+# Guinhnm, the rational horse
 
 One Scheme program, `app.scm`, that is both the logic and the UI of a small
 app, compiled by [skomp](https://github.com/false-schemers/skomp) twice:

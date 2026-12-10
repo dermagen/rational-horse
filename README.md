@@ -66,6 +66,12 @@ powershell -ExecutionPolicy Bypass -File serve.ps1   the browser version on http
 
 Without WebUI, `build.bat` still builds `app.exe` and `docs\app.wasm`.
 
+`scheme-demo.exe` is a GUI program: no console window opens with it, and it
+quits a few seconds after its app window is closed (WebUI waits briefly in
+case the page is only reloading). Errors appear in a message box. Started
+from a terminal with `--server`, it prints the URL there, but the terminal
+doesn't wait for it, so stop it with `Stop-Process -Name scheme-demo`.
+
 ## macOS
 
 Needs the Xcode command line tools.

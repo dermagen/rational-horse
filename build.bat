@@ -22,8 +22,11 @@ if not exist "%WEBUI%\dist\webui-2-static.lib" (
   goto :clean
 )
 echo [3/3] Desktop host: host.c + WebUI -^> scheme-demo.exe
+rem /SUBSYSTEM:WINDOWS: a GUI program, so no console window opens with it;
+rem /ENTRY:mainCRTStartup keeps main() as the entry point.
 cl /nologo /O2 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%WEBUI%\include" host.c ^
-   /Fe:scheme-demo.exe /link "%WEBUI%\dist\webui-2-static.lib" ^
+   /Fe:scheme-demo.exe /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup ^
+   "%WEBUI%\dist\webui-2-static.lib" ^
    user32.lib advapi32.lib shell32.lib ole32.lib ws2_32.lib >nul || exit /b 1
 
 :clean

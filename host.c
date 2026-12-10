@@ -33,6 +33,39 @@ static pid_t child_pid;
 static char base_dir[4096];            /* directory holding this executable */
 
 /* ------------------------------------------------------------------ */
+/* messages                                                            */
+
+/* On Windows the host is linked as a GUI program, so no console window
+   appears.  Started from a terminal, it attaches to that terminal so that
+   --server can print its URL and errors can be read; with stdout already
+   redirected it keeps that.  Without any terminal, errors go to a message
+   box instead. */
+#ifdef _WIN32
+static int has_console;
+
+static void setup_output(void)
+{
+  HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+  if (out != NULL && out != INVALID_HANDLE_VALUE) { has_console = 1; return; }
+  if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+    freopen("CONOUT$", "w", stdout);
+    freopen("CONOUT$", "w", stderr);
+    has_console = 1;
+  }
+}
+#else
+static void setup_output(void) {}
+#endif
+
+static void report(const char *msg)
+{
+#ifdef _WIN32
+  if (!has_console) { MessageBoxA(NULL, msg, "scheme-demo", MB_OK | MB_ICONERROR); return; }
+#endif
+  fprintf(stderr, "host: %s\n", msg);
+}
+
+/* ------------------------------------------------------------------ */
 /* process and pipes                                                   */
 
 static void find_base_dir(const char *argv0)
@@ -79,7 +112,9 @@ static int start_backend(void)
     /* CREATE_NO_WINDOW: no console flashes up for the backend */
     if (!CreateProcessA(path, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW,
                         NULL, base_dir, &si, &child)) {
-      fprintf(stderr, "host: cannot start %s (error %lu)\n", path, GetLastError());
+      char msg[4400];
+      snprintf(msg, sizeof msg, "cannot start %s (error %lu)", path, GetLastError());
+      report(msg);
       return 0;
     }
     CloseHandle(in_r);
@@ -181,6 +216,7 @@ int main(int argc, char **argv)
   char ui_dir[4200];
   size_t win;
 
+  setup_output();
   find_base_dir(argv[0]);
   if (!start_backend()) return 1;
 
@@ -193,11 +229,11 @@ int main(int argc, char **argv)
   if (argc > 1 && strcmp(argv[1], "--server") == 0) {
     /* no window: serve the UI and print its URL, for any browser to open */
     const char *url = webui_start_server(win, "desktop.html");
-    if (!url || !*url) { fprintf(stderr, "host: cannot start server\n"); return 1; }
+    if (!url || !*url) { report("cannot start the server"); return 1; }
     printf("%s\n", url);
     fflush(stdout);
   } else if (!webui_show(win, "desktop.html")) {
-    fprintf(stderr, "host: no supported browser found\n");
+    report("no supported browser found (Chrome, Edge or Firefox is needed)");
     return 1;
   }
   webui_wait();

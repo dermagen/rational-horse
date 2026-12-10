@@ -1,0 +1,57 @@
+# Makefile.linux -- build on Linux:   make -f Makefile.linux
+#
+#   app             the Scheme app, native        (skomp, default cc target)
+#   docs/app.wasm   the Scheme app, WebAssembly   (skomp -t wcpl)
+#   scheme-demo     the desktop host: host.c + WebUI, linked statically
+#
+# Variables (override on the command line, e.g. make -f Makefile.linux SKOMP=skomp):
+#   SKOMP   the skomp compiler          (default: ../skomp/skomp)
+#   WEBUI   the WebUI source tree       (default: vendor/webui, cloned if absent)
+#
+# Then:  ./scheme-demo                  opens the app in an installed browser
+#        ./scheme-demo --server         prints a URL instead
+#        make -f Makefile.linux serve   the browser version on localhost:8080
+#                                       (serve.ps1's job on Windows; uses python3)
+#
+# WebUI needs no libraries at link time beyond pthread and dl: it loads GTK
+# and WebKitGTK at run time, and only for its optional webview window.
+
+SKOMP  ?= ../skomp/skomp
+WEBUI  ?= vendor/webui
+CC     ?= cc
+CFLAGS ?= -O2 -Wall
+PORT   ?= 8080
+
+WEBUI_LIB := $(WEBUI)/dist/libwebui-2-static.a
+
+.PHONY: all clean serve
+
+all: app docs/app.wasm scheme-demo
+
+app: app.scm
+	$(SKOMP) -o $@ app.scm
+
+docs/app.wasm: app.scm
+	$(SKOMP) -t wcpl -o $@ app.scm
+
+scheme-demo: host.c $(WEBUI_LIB)
+	$(CC) $(CFLAGS) -I$(WEBUI)/include -o $@ host.c $(WEBUI_LIB) -lpthread -ldl
+
+$(WEBUI_LIB):
+	@test -d $(WEBUI) || git clone --depth 1 https://github.com/webui-dev/webui $(WEBUI)
+	$(MAKE) -C $(WEBUI) release
+
+# A local server for docs/ with the COOP/COEP headers SharedArrayBuffer needs.
+serve: docs/app.wasm
+	@echo "Serving docs/ on http://localhost:$(PORT)/  (Ctrl+C to stop)"
+	@cd docs && python3 -c 'import http.server as h, sys; \
+	  H = type("H", (h.SimpleHTTPRequestHandler,), {"end_headers": lambda s: ( \
+	    s.send_header("Cross-Origin-Opener-Policy", "same-origin"), \
+	    s.send_header("Cross-Origin-Embedder-Policy", "require-corp"), \
+	    s.send_header("Cache-Control", "no-cache"), \
+	    h.SimpleHTTPRequestHandler.end_headers(s))}); \
+	  H.extensions_map[".wasm"] = "application/wasm"; \
+	  h.ThreadingHTTPServer(("localhost", int(sys.argv[1])), H).serve_forever()' $(PORT)
+
+clean:
+	rm -f app scheme-demo todos.dat

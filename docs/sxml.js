@@ -80,7 +80,13 @@
       const again = focusedName && root.querySelector(`[name="${focusedName}"]`);
       (again || root.querySelector('[autofocus]'))?.focus();
     }
-    const send = event => (chain = chain.then(() => deliver(event)));
+    // A failed call must not stall the queue: the caller gets the error,
+    // and the next event still goes through.
+    function send(event) {
+      const p = chain.then(() => deliver(event));
+      chain = p.catch(e => console.warn('event failed:', event, e));
+      return p;
+    }
 
     root.addEventListener('click', e => {
       const t = e.target.closest('[data-click]');

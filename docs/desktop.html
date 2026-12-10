@@ -16,9 +16,11 @@ const ui = SxmlUI.mount(document.getElementById('root'),
                         event => webui.call('scm', event));
 
 // webui.js may finish loading after this script: wait for it, then start
-// once the connection to the host is up.
+// once the connection to the host is up. Right after connecting, webui.call
+// can still fail while the connection is being set up, so retry init.
 let started = false;
-function start() { if (!started) { started = true; ui.send('(init "WebUI")'); } }
+function init() { ui.send('(init "WebUI")').catch(() => setTimeout(init, 200)); }
+function start() { if (!started) { started = true; init(); } }
 (function boot() {
   if (typeof webui === 'undefined') return setTimeout(boot, 20);
   webui.setEventCallback(e => { if (e === webui.event.CONNECTED) start(); });

@@ -35,7 +35,8 @@ only the transport differs.
 | `docs/sxml.js`, `docs/app.css` | Renderer and styles shared by both pages |
 | `docs/app.wasm` | Build output, committed so GitHub Pages can serve it |
 | `host.c` | Desktop host: WebUI window and the pipes to `app.exe` |
-| `build.bat` | Builds `app.exe`, `docs/app.wasm` and `scheme-demo.exe` |
+| `build.bat` | Windows: builds `app.exe`, `docs/app.wasm` and `scheme-demo.exe` |
+| `Makefile.mac` | macOS: builds `app`, `docs/app.wasm` and `scheme-demo`; `serve` target for `docs/` |
 | `serve.ps1` | Local static server for `docs/`, with the COOP/COEP headers |
 
 ## Build
@@ -51,6 +52,20 @@ cd vendor\webui && nmake release
 
 Then run `build.bat`. Without WebUI it still builds `app.exe` and
 `docs\app.wasm`.
+
+### macOS
+
+Needs the Xcode command line tools and skomp built at `../skomp/skomp`
+(or pass `SKOMP=...`):
+
+```
+make -f Makefile.mac          # app, docs/app.wasm, scheme-demo
+./scheme-demo                 # or: make -f Makefile.mac serve, for the browser version
+```
+
+It clones WebUI into `vendor/webui` and builds it on first use (or pass
+`WEBUI=...`). The host links it statically with the Cocoa and WebKit
+frameworks.
 
 ## Run
 

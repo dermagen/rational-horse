@@ -25,6 +25,9 @@ static PROCESS_INFORMATION child;
 #define SEP '/'
 static int child_in = -1, child_out = -1;
 static pid_t child_pid;
+#ifdef __APPLE__
+#include <mach-o/dyld.h>               /* _NSGetExecutablePath */
+#endif
 #endif
 
 static char base_dir[4096];            /* directory holding this executable */
@@ -38,7 +41,16 @@ static void find_base_dir(const char *argv0)
   (void)argv0;
   GetModuleFileNameA(NULL, base_dir, sizeof base_dir);
 #else
-  if (!realpath(argv0, base_dir)) snprintf(base_dir, sizeof base_dir, "%s", argv0);
+  /* argv[0] is only a path when the program was started by one; ask the
+     system where the executable is, then resolve any symlinks. */
+  char exe[4096];
+  snprintf(exe, sizeof exe, "%s", argv0);
+#if defined(__APPLE__)
+  { uint32_t n = sizeof exe; if (_NSGetExecutablePath(exe, &n) != 0) snprintf(exe, sizeof exe, "%s", argv0); }
+#elif defined(__linux__)
+  { ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1); if (n > 0) exe[n] = 0; }
+#endif
+  if (!realpath(exe, base_dir)) snprintf(base_dir, sizeof base_dir, "%s", exe);
 #endif
   { char *s = strrchr(base_dir, SEP); if (s) *s = 0; else strcpy(base_dir, "."); }
 }

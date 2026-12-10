@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; --accent: #6b4fd8; --line: #8884; }
+body { font: 15px/1.45 system-ui, sans-serif; margin: 0; padding: 24px; }
+.app { max-width: 480px; margin: auto; }
+h1 { margin: 0 0 16px; font-size: 26px; } h1 small { font-weight: 400; opacity: .6; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 0 0 10px; }
+section { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+.row { display: flex; gap: 8px; align-items: center; }
+button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--accent);
+         background: var(--accent); color: #fff; cursor: pointer; }
+button.ghost { background: transparent; color: inherit; border-color: var(--line); }
+input:not([type=checkbox]) { font: inherit; flex: 1; padding: 5px 8px; border-radius: 6px;
+         border: 1px solid var(--line); background: transparent; color: inherit; }
+.count { min-width: 3ch; text-align: center; font-size: 22px; font-variant-numeric: tabular-nums; }
+ul { list-style: none; padding: 0; margin: 10px 0; }
+li { display: flex; align-items: center; justify-content: space-between; padding: 4px 0;
+     border-bottom: 1px solid var(--line); }
+li label { display: flex; gap: 8px; align-items: center; }
+li.done span { text-decoration: line-through; opacity: .5; }
+button.x { background: transparent; color: inherit; border: none; font-size: 18px; opacity: .5; }
+.muted { opacity: .7; font-size: 13px; justify-content: space-between; }
+.error { color: #d33; }
+code { font-size: 14px; }

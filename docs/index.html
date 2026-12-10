@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scheme in the browser</title>
+<link rel="stylesheet" href="app.css">
+<script src="sxml.js"></script>
+</head>
+<body>
+<div id="root">Loading the Scheme backend…</div>
+<script>
+// Browser transport: app.wasm runs in a Web Worker (worker.js). Each event
+// is written into shared memory, where the worker's blocking stdin read
+// picks it up; each line the app writes to stdout comes back as a message.
+(async function () {
+  const root = document.getElementById('root');
+
+  // SharedArrayBuffer needs a cross-origin isolated page (COOP/COEP headers).
+  // If the server does not send them, sw.js adds them: register it once and
+  // reload so that it controls the page.
+  if (!self.crossOriginIsolated) {
+    let why = '';
+    if ('serviceWorker' in navigator && !sessionStorage.getItem('coi-reloaded')) {
+      sessionStorage.setItem('coi-reloaded', '1');
+      try {
+        await navigator.serviceWorker.register('sw.js');
+        await navigator.serviceWorker.ready;
+        location.reload();
+        return;
+      } catch (e) { why = ' (the service worker fallback failed: ' + e.message + ')'; }
+    }
+    sessionStorage.removeItem('coi-reloaded');
+    root.textContent = 'This page needs SharedArrayBuffer: serve it with the headers ' +
+      'Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp' + why + '.';
+    return;
+  }
+  sessionStorage.removeItem('coi-reloaded');
+
+  // The app's working directory lives in localStorage, one key per file.
+  const PREFIX = 'scheme-demo:file:';
+  const files = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith(PREFIX)) files[k.slice(PREFIX.length)] = localStorage.getItem(k);
+  }
+
+  const sab = new SharedArrayBuffer(8 + (1 << 20));
+  const ctrl = new Int32Array(sab, 0, 2), buf = new Uint8Array(sab, 8);
+  const enc = new TextEncoder();
+  const waiting = [];                       // resolvers, one per event in flight
+  let exited = false;
+
+  const worker = new Worker('worker.js');
+  worker.onmessage = ({ data: m }) => {
+    if ('line' in m) waiting.shift()?.(m.line);
+    else if ('file' in m) localStorage.setItem(PREFIX + m.file, m.b64);
+    else if ('stderr' in m) console.warn('[scheme]', m.stderr);
+    else if ('exit' in m) {
+      exited = true;
+      while (waiting.length) waiting.shift()('(error "the Scheme backend has exited")');
+    }
+  };
+  worker.postMessage({ wasm: 'app.wasm', sab, files });
+
+  function call(event) {
+    return new Promise(resolve => {
+      if (exited) return resolve('(error "the Scheme backend has exited")');
+      const bytes = enc.encode(event + '\n');
+      if (bytes.length > buf.length) return resolve('(error "event too large")');
+      waiting.push(resolve);
+      buf.set(bytes);
+      Atomics.store(ctrl, 1, bytes.length);
+      Atomics.store(ctrl, 0, 1);
+      Atomics.notify(ctrl, 0);
+    });
+  }
+
+  SxmlUI.mount(root, call).send('(init "WebAssembly")');
+})();
+</script>
+</body>
+</html>

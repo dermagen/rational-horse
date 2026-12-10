@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scheme + WebUI</title>
+<link rel="stylesheet" href="app.css">
+<script src="webui.js"></script>
+<script src="sxml.js"></script>
+</head>
+<body>
+<div id="root">Connecting to the Scheme backend…</div>
+<script>
+// Desktop transport: WebUI relays each event to the host, which writes it to
+// app.exe's stdin and answers with the line app.exe writes back.
+const ui = SxmlUI.mount(document.getElementById('root'),
+                        event => webui.call('scm', event));
+
+// webui.js may finish loading after this script: wait for it, then start
+// once the connection to the host is up.
+let started = false;
+function start() { if (!started) { started = true; ui.send('(init "WebUI")'); } }
+(function boot() {
+  if (typeof webui === 'undefined') return setTimeout(boot, 20);
+  webui.setEventCallback(e => { if (e === webui.event.CONNECTED) start(); });
+  if (webui.isConnected()) start();
+})();
+</script>
+</body>
+</html>
